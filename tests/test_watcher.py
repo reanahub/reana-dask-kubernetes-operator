@@ -35,15 +35,17 @@ def test_store_pod_logs_preserves_newlines():
     k8s_client = Mock()
     k8s_client.read_namespaced_pod_log.return_value = Mock(data=pod_logs)
 
-    with patch(
-        "reana_dask_kubernetes_operator.watcher.current_k8s_corev1_api_client",
-        k8s_client,
-    ), patch(
-        "reana_dask_kubernetes_operator.watcher.Session", return_value=session
-    ), patch(
-        "reana_dask_kubernetes_operator.watcher.ServiceLog",
-        return_value=service_log,
-    ) as service_log_class:
+    with (
+        patch(
+            "reana_dask_kubernetes_operator.watcher.current_k8s_corev1_api_client",
+            k8s_client,
+        ),
+        patch("reana_dask_kubernetes_operator.watcher.Session", return_value=session),
+        patch(
+            "reana_dask_kubernetes_operator.watcher.ServiceLog",
+            return_value=service_log,
+        ) as service_log_class,
+    ):
         _store_pod_logs(
             name="reana-run-dask-workflow-scheduler-pod",
             meta={
