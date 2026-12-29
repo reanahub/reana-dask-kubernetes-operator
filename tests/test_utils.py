@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
 # This file is part of REANA.
-# Copyright (C) 2025 CERN.
+# Copyright (C) 2025, 2026 CERN.
 #
 # REANA is free software; you can redistribute it and/or modify it
 # under the terms of the MIT License; see LICENSE file for more details.
@@ -10,27 +10,31 @@
 
 import pytest
 
-from reana_dask_kubernetes_operator.watcher import extract_component_name_from_pod_name
+from reana_dask_kubernetes_operator.utils import extract_component_name
 
 
+@pytest.mark.parametrize("prefix", ["reana", "worker-lab"])
 @pytest.mark.parametrize(
-    "input_str,expected",
+    "pod_suffix, labels, expected",
     [
-        ("reana-run-dask-50e66ffb-scheduler-8499f4f8b4-qztft", "scheduler"),
         (
-            "reana-run-dask-50e66ffb-scheduler-934faa4ejfnc-qbretrb",
+            "scheduler-8499f4f8b4-qztft",
+            {"dask.org/component": "scheduler"},
             "scheduler",
         ),
         (
-            "reana-run-dask-50e66ffb-worker-8499f4cdsvf-dsvfdsb",
-            "worker-8499f4cdsvf-dsvfdsb",
+            "default-worker-0f1e2d3c4b-8499f4cdsv-dsvfd",
+            {
+                "dask.org/component": "worker",
+                "dask.org/workergroup-name": "{cluster}-default",
+            },
+            "worker-0f1e2d3c4b-8499f4cdsv-dsvfd",
         ),
-        (
-            "reana-run-dask-50e66ffb-worker-2947i0uelsn-aldkfvs",
-            "worker-2947i0uelsn-aldkfvs",
-        ),
-        ("something-else-entirely", None),
+        ("scheduler-8499f4f8b4-qztft", {}, None),
     ],
 )
-def test_extract_component_name(input_str, expected):
-    assert extract_component_name_from_pod_name(input_str) == expected
+def test_extract_component_name(prefix, pod_suffix, labels, expected):
+    """Take the role from the Dask labels, whatever the component prefix."""
+    cluster = f"{prefix}-run-dask-50e66ffb"
+    labels = {key: value.format(cluster=cluster) for key, value in labels.items()}
+    assert extract_component_name(f"{cluster}-{pod_suffix}", labels) == expected

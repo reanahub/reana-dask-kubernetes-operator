@@ -20,8 +20,10 @@ from reana_db.models import Service, ServiceLog
 from reana_dask_kubernetes_operator.config import (
     DASK_PODS_FINALIZER_NAME,
     REANA_OPENSEARCH_ENABLED,
+    get_dask_pod_labels,
+    is_in_runtime_namespace,
 )
-from reana_dask_kubernetes_operator.utils import extract_component_name_from_pod_name
+from reana_dask_kubernetes_operator.utils import extract_component_name
 
 logging.info("REANA Dask Kubernetes Operator watcher module loaded.")
 
@@ -47,11 +49,12 @@ if not REANA_OPENSEARCH_ENABLED:  # noqa: C901
 
         try:
             session = Session()
-            workflow_id = meta.get("labels", {}).get("reana-run-dask-workflow-uuid")
+            labels = meta.get("labels", {})
+            workflow_id = labels.get("reana.io/workflow-uuid")
             service_name = get_dask_component_name(
                 workflow_id, "database_model_service"
             )
-            component_name = extract_component_name_from_pod_name(name)
+            component_name = extract_component_name(name, labels)
             pod_uid = meta.get("uid")
 
             service = session.query(Service).filter_by(name=service_name).first()
@@ -129,18 +132,27 @@ if not REANA_OPENSEARCH_ENABLED:  # noqa: C901
                 f"Could not remove finalizer from pod {name}.", delay=5
             ) from e
 
-    @kopf.on.create("v1", "pods", labels={"dask.org/component": "scheduler"})
+    @kopf.on.create(
+        "v1",
+        "pods",
+        labels=get_dask_pod_labels("scheduler"),
+        when=is_in_runtime_namespace,
+    )
     @kopf.on.resume(
         "v1",
         "pods",
-        labels={"dask.org/component": "scheduler"},
+        labels=get_dask_pod_labels("scheduler"),
+        when=is_in_runtime_namespace,
         deleted=False,
     )
-    @kopf.on.create("v1", "pods", labels={"dask.org/component": "worker"})
+    @kopf.on.create(
+        "v1", "pods", labels=get_dask_pod_labels("worker"), when=is_in_runtime_namespace
+    )
     @kopf.on.resume(
         "v1",
         "pods",
-        labels={"dask.org/component": "worker"},
+        labels=get_dask_pod_labels("worker"),
+        when=is_in_runtime_namespace,
         deleted=False,
     )
     def add_finalizer(name, meta, patch, logger, **_):
@@ -157,18 +169,27 @@ if not REANA_OPENSEARCH_ENABLED:  # noqa: C901
         except Exception as e:
             logger.error(f"Error adding finalizer to pod {name}: {e}")
 
-    @kopf.on.event("v1", "pods", labels={"dask.org/component": "scheduler"})
+    @kopf.on.event(
+        "v1",
+        "pods",
+        labels=get_dask_pod_labels("scheduler"),
+        when=is_in_runtime_namespace,
+    )
     @kopf.on.resume(
         "v1",
         "pods",
-        labels={"dask.org/component": "scheduler"},
+        labels=get_dask_pod_labels("scheduler"),
+        when=is_in_runtime_namespace,
         deleted=True,
     )
-    @kopf.on.event("v1", "pods", labels={"dask.org/component": "worker"})
+    @kopf.on.event(
+        "v1", "pods", labels=get_dask_pod_labels("worker"), when=is_in_runtime_namespace
+    )
     @kopf.on.resume(
         "v1",
         "pods",
-        labels={"dask.org/component": "worker"},
+        labels=get_dask_pod_labels("worker"),
+        when=is_in_runtime_namespace,
         deleted=True,
     )
     def on_pod_terminating(name, meta, namespace, logger, **_):

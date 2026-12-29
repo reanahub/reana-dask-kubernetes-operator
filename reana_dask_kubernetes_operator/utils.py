@@ -9,11 +9,18 @@
 """REANA-Dask-Kubernetes-Operator utils."""
 
 
-def extract_component_name_from_pod_name(pod_name: str) -> str | None:
-    """Extract a component name from the pod name."""
-    if "worker" in pod_name:
-        return pod_name[pod_name.index("worker") :]
-    elif "scheduler" in pod_name:
+def extract_component_name(pod_name: str, labels: dict) -> str | None:
+    """Return the Dask component of a pod, ``scheduler`` or ``worker-<id>``.
+
+    :param pod_name: Name of the Dask pod.
+    :param labels: Labels of the Dask pod, set by the Dask operator.
+    """
+    component = labels.get("dask.org/component")
+    if component == "scheduler":
         return "scheduler"
-    else:
-        return None
+    if component == "worker":
+        worker_group = labels.get("dask.org/workergroup-name", "")
+        if worker_group and pod_name.startswith(f"{worker_group}-"):
+            return pod_name[len(worker_group) + 1 :]
+        return pod_name
+    return None
