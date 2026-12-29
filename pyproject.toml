@@ -34,7 +34,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest-reana>=0.95.0a4,<0.96.0"]
+tests = [
+  "dask-kubernetes",
+  "reana-commons[tests]>=0.95.0a29,<0.96.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/reanahub/reana-dask-kubernetes-operator"

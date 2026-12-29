@@ -218,8 +218,7 @@ jobs:
         run: |
           pip install --upgrade pip 'setuptools<81' py
           pip install twine wheel
-          pip install dask-kubernetes
-          pip install .[test]
+          pip install .[tests]
 
       - name: Run pytest
         run: ./run-tests.sh --python-tests
